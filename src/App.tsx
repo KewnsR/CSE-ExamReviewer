@@ -8,6 +8,10 @@ import {
   allQuestions, flashcards, lessons, questionBank, subjects,
   type Difficulty, type Flashcard, type Question, type SubjectId,
 } from "./data";
+import {
+  clearActiveLocalAccount, progressStorageKey, readActiveLocalAccount,
+  registerLocalAccount, signInLocalAccount, type LocalAccount,
+} from "./auth";
 import StudyBuddy, { type StudySuggestion } from "./StudyBuddy";
 
 type Page = "dashboard" | "subjects" | "lesson" | "cards" | "quiz" | "mock" | "planner" | "progress";
@@ -47,9 +51,9 @@ const freshState = (): Saved => ({
   name: "Learner", theme: "light", completed: [], cards: {}, history: [],
   totalMinutes: 0, dailyMinutes: {}, streak: 0, lastStudyDate: "", sessions: {}, customPlans: {},
 });
-function readSaved(): Saved {
+function readSaved(storageKey = STORAGE_KEY): Saved {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return freshState();
     const parsed = JSON.parse(raw) as Partial<Saved> & {
       completedLessons?: string[];
@@ -148,7 +152,11 @@ const mobileNavItems: { id: Page; label: string; icon: typeof House }[] = [
 ];
 
 export default function App() {
-  const [saved, setSaved] = useState<Saved>(readSaved);
+  const [authBootstrap] = useState(readActiveLocalAccount);
+  const [account, setAccount] = useState<LocalAccount | null>(authBootstrap.account);
+  const [saved, setSaved] = useState<Saved>(() => authBootstrap.account
+    ? readSaved(progressStorageKey(authBootstrap.account.id))
+    : freshState());
   const [page, setPage] = useState<Page>("dashboard");
   const [mobileNav, setMobileNav] = useState(false);
   const [subjectId, setSubjectId] = useState<SubjectId>("verbal");
@@ -172,11 +180,22 @@ export default function App() {
   const [customSessionMinutes, setCustomSessionMinutes] = useState("30");
   const [customSessionError, setCustomSessionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [authMode, setAuthMode] = useState<"register" | "signin">("register");
+  const [authIdentifier, setAuthIdentifier] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState(authBootstrap.error);
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    if (account) {
+      try {
+        localStorage.setItem(progressStorageKey(account.id), JSON.stringify(saved));
+      } catch {
+        setNotice("Could not save progress. Check available browser storage.");
+      }
+    }
     document.documentElement.classList.toggle("dark", saved.theme === "dark");
-  }, [saved]);
+  }, [account, saved]);
 
   useEffect(() => {
     if (page !== "quiz" || !quiz || quiz.finished) return;
@@ -211,6 +230,62 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page]);
+
+  async function submitAuthentication(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthBusy(true);
+    try {
+      let authenticatedAccount: LocalAccount | null;
+      if (authMode === "register") {
+        const result = await registerLocalAccount(authIdentifier, authPassword);
+        authenticatedAccount = result.account;
+        if (result.firstAccount) {
+          try {
+            const legacyProgress = localStorage.getItem(STORAGE_KEY);
+            if (legacyProgress) localStorage.setItem(progressStorageKey(result.account.id), legacyProgress);
+          } catch {
+            setAuthError("Account created, but existing progress could not be migrated from browser storage.");
+          }
+        }
+      } else {
+        authenticatedAccount = await signInLocalAccount(authIdentifier, authPassword);
+        if (!authenticatedAccount) {
+          setAuthError("Username/email or password is incorrect.");
+          return;
+        }
+      }
+
+      const progressKey = progressStorageKey(authenticatedAccount.id);
+      const accountProgress = readSaved(progressKey);
+      if (authMode === "register" && accountProgress.name === "Learner") {
+        accountProgress.name = authIdentifier.trim().split("@")[0].slice(0, 32) || "Learner";
+      }
+      setSaved(accountProgress);
+      setAccount(authenticatedAccount);
+      setAuthPassword("");
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Could not complete sign in. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  function signOut() {
+    try {
+      clearActiveLocalAccount();
+      setAccount(null);
+      setSaved(freshState());
+      setQuiz(null);
+      setPage("dashboard");
+      setProfileDialogOpen(false);
+      setAuthMode("signin");
+      setAuthError("");
+      setAuthPassword("");
+    } catch {
+      setNotice("Could not sign out. Check browser storage permissions.");
+    }
+  }
 
   const flashDeck = useMemo(() => {
     const deck = flashcards[subjectId];
@@ -397,6 +472,69 @@ export default function App() {
   );
   const showMobileNav = !(page === "quiz" && quiz && !quiz.finished);
 
+  if (!account) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-(--page) px-4 py-10 text-(--ink)">
+        <section className="w-full max-w-md rounded-3xl border border-(--line) bg-(--surface) p-6 shadow-xl sm:p-8">
+          <div className="mb-6 flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-(--red) font-display text-lg font-extrabold text-white">C</span>
+            <span><b className="block font-display text-base">CSE Review Hub</b><small className="text-xs text-(--muted)">Your personal study space</small></span>
+          </div>
+          <h1 className="mb-2 font-display text-2xl font-extrabold">{authMode === "register" ? "Create your account" : "Welcome back"}</h1>
+          <p className="mb-6 text-sm leading-6 text-(--muted)">
+            {authMode === "register"
+              ? "Save your study progress in this browser with a username or email and password."
+              : "Sign in with the username or email and password you registered with."}
+          </p>
+          <form noValidate onSubmit={submitAuthentication} className="space-y-4">
+            <label className="grid gap-1.5 text-xs font-semibold text-(--muted)">
+              Username or email
+              <input
+                autoComplete="username"
+                autoFocus
+                required
+                type="text"
+                maxLength={254}
+                value={authIdentifier}
+                onChange={(event) => { setAuthIdentifier(event.target.value); setAuthError(""); }}
+                className="h-12 rounded-xl border border-(--line) bg-(--surface) px-3 text-sm text-(--ink)"
+              />
+            </label>
+            <label className="grid gap-1.5 text-xs font-semibold text-(--muted)">
+              Password
+              <input
+                autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                required
+                minLength={authMode === "register" ? 8 : undefined}
+                type="password"
+                value={authPassword}
+                onChange={(event) => { setAuthPassword(event.target.value); setAuthError(""); }}
+                className="h-12 rounded-xl border border-(--line) bg-(--surface) px-3 text-sm text-(--ink)"
+              />
+            </label>
+            {authError && <p role="alert" className="mb-0 text-sm text-(--red)">{authError}</p>}
+            <PrimaryButton type="submit" disabled={authBusy} className="w-full">
+              {authBusy ? "Please wait…" : authMode === "register" ? "Create account" : "Sign in"}
+            </PrimaryButton>
+          </form>
+          <p className="mb-0 mt-5 text-center text-sm text-(--muted)">
+            {authMode === "register" ? "Already have an account?" : "New to Review Hub?"}{" "}
+            <button
+              type="button"
+              className="font-bold text-(--red) hover:underline"
+              onClick={() => { setAuthMode(authMode === "register" ? "signin" : "register"); setAuthError(""); }}
+            >
+              {authMode === "register" ? "Sign in" : "Create account"}
+            </button>
+          </p>
+          <p className="mb-0 mt-5 border-t border-(--line) pt-4 text-xs leading-5 text-(--muted)">
+            Accounts and progress are stored only in this browser. They are not synced to other devices.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-(--page) text-(--ink)">
       <aside id="primary-navigation" aria-label="Main navigation" className={`fixed inset-y-0 left-0 z-30 flex w-64 max-w-[85vw] flex-col border-r border-(--line) bg-(--surface) px-4 py-6 transition-transform lg:translate-x-0 ${mobileNav ? "translate-x-0" : "-translate-x-full"}`}>
@@ -483,6 +621,7 @@ export default function App() {
           </label>
           {profileNameError && <p role="alert" className="mb-0 text-xs text-(--red)">{profileNameError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={signOut} className="secondary-button sm:mr-auto">Sign out</button>
             <button type="button" onClick={() => setProfileDialogOpen(false)} className="secondary-button">Cancel</button>
             <PrimaryButton type="submit">Save name</PrimaryButton>
           </div>
@@ -854,6 +993,6 @@ function ProgressPage({ saved, accuracy, totalCards, progress, onStudy }: { save
     <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.2fr_.8fr]"><Card><div className="flex justify-between"><h2 className="mb-0 font-display text-sm font-bold">Subject mastery</h2><span className="text-[10px] text-(--muted)">Lessons · quiz accuracy</span></div><div className="mt-5 space-y-5">{summary.map(({ subject, count, score }) => <div key={subject.id}><div className="mb-2 flex justify-between text-xs"><b>{subject.name}</b><span className="text-(--muted)">{count * 10}% mastery · {score}% quiz accuracy</span></div><div className="h-1.5 rounded-full bg-(--soft)"><div className="h-full rounded-full bg-(--red)" style={{ width: `${count * 10}%` }} /></div></div>)}</div></Card>
       <Card><h2 className="font-display text-sm font-bold">What to study next</h2><div className="my-4 flex items-center gap-3 rounded-xl bg-[#fff0f1] p-3"><span className="grid size-10 place-items-center rounded-xl bg-white font-bold text-(--red)">{sorted[0].subject.icon}</span><span><b className="block text-xs">{sorted[0].subject.name}</b><small className="text-[10px] text-(--muted)">{sorted[0].count * 10}% lesson completion</small></span></div><p className="text-xs leading-5 text-(--muted)">Your most completed area is {sorted[sorted.length - 1].subject.name} ({sorted[sorted.length - 1].count * 10}%). Strengthen your next subject and revisit flashcards marked difficult.</p><PrimaryButton onClick={() => onStudy(sorted[0].subject.id)}>Study {sorted[0].subject.name}<ArrowRight size={14} /></PrimaryButton></Card></div>
     <Card className="mt-4"><h2 className="font-display text-sm font-bold">Quiz history</h2>{saved.history.length ? <div className="mt-3 divide-y divide-(--line)">{saved.history.slice(0, 12).map((entry, index) => <div key={`${entry.date}-${index}`} className="flex items-center justify-between py-3"><span><b className="block text-xs">{entry.label}{entry.mock ? " · Mock" : ""}</b><small className="text-[10px] text-(--muted)">{new Date(entry.date).toLocaleString()}</small></span><span className="text-right"><b className="block text-xs">{entry.score}/{entry.total}</b><small className="text-[10px] text-(--muted)">{Math.round(entry.score / entry.total * 100)}%</small></span></div>)}</div> : <p className="py-8 text-center text-xs text-(--muted)">Complete a quiz or mock exam to see results here.</p>}</Card>
-    <p className="mt-4 text-[10px] leading-5 text-(--muted)">Progress is stored locally in this browser. Clearing site data or switching browsers may erase it. No cloud account is connected.</p>
+    <p className="mt-4 text-[10px] leading-5 text-(--muted)">Progress is saved to this browser under your account. Clearing site data may erase it; accounts do not sync between devices.</p>
   </>;
 }
