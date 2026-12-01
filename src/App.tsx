@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, CalendarDays, Check, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, Clock3, Flame, GraduationCap, House,
@@ -164,6 +164,13 @@ export default function App() {
   const [monthOffset, setMonthOffset] = useState(0);
   const [mockCount, setMockCount] = useState(170);
   const [mockMinutes, setMockMinutes] = useState(190);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState("");
+  const [profileNameError, setProfileNameError] = useState("");
+  const [customSessionDialogOpen, setCustomSessionDialogOpen] = useState(false);
+  const [customSessionTitle, setCustomSessionTitle] = useState("Focused study session");
+  const [customSessionMinutes, setCustomSessionMinutes] = useState("30");
+  const [customSessionError, setCustomSessionError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -315,6 +322,54 @@ export default function App() {
     setNotice("Study session complete");
   }
 
+  function openProfileDialog() {
+    setProfileNameDraft(saved.name);
+    setProfileNameError("");
+    setProfileDialogOpen(true);
+  }
+
+  function saveProfileName(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = profileNameDraft.trim();
+    if (!name) {
+      setProfileNameError("Please enter a display name.");
+      return;
+    }
+    setSaved((previous) => ({ ...previous, name: name.slice(0, 32) }));
+    setProfileDialogOpen(false);
+  }
+
+  function openCustomSessionDialog() {
+    setCustomSessionTitle("Focused study session");
+    setCustomSessionMinutes("30");
+    setCustomSessionError("");
+    setCustomSessionDialogOpen(true);
+  }
+
+  function saveCustomSession(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = customSessionTitle.trim();
+    const minutes = Number(customSessionMinutes);
+    if (!title) {
+      setCustomSessionError("Add a name for your study session.");
+      return;
+    }
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) {
+      setCustomSessionError("Enter a duration between 1 and 240 minutes.");
+      return;
+    }
+    const id = `custom-${Date.now()}`;
+    setSaved((previous) => ({
+      ...previous,
+      customPlans: {
+        ...previous.customPlans,
+        [today()]: [...(previous.customPlans[today()] ?? []), { id, title: title.slice(0, 60), minutes }],
+      },
+    }));
+    setCustomSessionDialogOpen(false);
+    setNotice("Custom study session added");
+  }
+
   function openSubject(id: SubjectId) {
     setSubjectId(id);
     setLessonIndex(0);
@@ -371,7 +426,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={toggleTheme} className="icon-btn" aria-label="Toggle dark mode">{saved.theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
-            <button onClick={() => { const name = window.prompt("Your display name", saved.name); if (name?.trim()) setSaved((previous) => ({ ...previous, name: name.trim().slice(0, 32) })); }} className="flex items-center gap-2 rounded-full p-1.5 pr-2 text-xs font-semibold hover:bg-(--soft)">
+            <button onClick={openProfileDialog} className="flex items-center gap-2 rounded-full p-1.5 pr-2 text-xs font-semibold hover:bg-(--soft)">
               <span className="grid size-8 place-items-center rounded-full bg-[#fff0f1] text-sm font-bold text-(--red)">{saved.name.slice(0, 1).toUpperCase()}</span><span className="hidden sm:inline">{saved.name}</span><ChevronDown size={14} />
             </button>
           </div>
@@ -414,27 +469,40 @@ export default function App() {
             <MockPage count={mockCount} minutes={mockMinutes} history={saved.history.filter((entry) => entry.mock)} onCount={setMockCount} onMinutes={setMockMinutes} onStart={() => startQuiz({ mock: true, count: mockCount, minutes: mockMinutes })} />
           )}
           {page === "planner" && (
-            <PlannerPage saved={saved} view={plannerView} monthOffset={monthOffset} onView={setPlannerView} onOffset={setMonthOffset} onComplete={completeSession} onCustom={() => {
-              const title = window.prompt("What would you like to study?", "Focused study session")?.trim();
-              if (!title) return;
-              const value = Number(window.prompt("How many minutes would you like to study?", "30"));
-              if (!Number.isFinite(value) || value <= 0) return;
-              const id = `custom-${Date.now()}`;
-              setSaved((previous) => ({
-                ...previous,
-                customPlans: {
-                  ...previous.customPlans,
-                  [today()]: [...(previous.customPlans[today()] ?? []), { id, title: title.slice(0, 60), minutes: Math.min(value, 240) }],
-                },
-              }));
-              setNotice("Custom study session added");
-            }} />
+            <PlannerPage saved={saved} view={plannerView} monthOffset={monthOffset} onView={setPlannerView} onOffset={setMonthOffset} onComplete={completeSession} onCustom={openCustomSessionDialog} />
           )}
           {page === "progress" && (
             <ProgressPage saved={saved} accuracy={quizAccuracy} totalCards={reviewedCards} progress={overallProgress} onStudy={openSubject} />
           )}
         </div>
       </main>
+      <AppDialog open={profileDialogOpen} onClose={() => setProfileDialogOpen(false)} title="Your display name" description="Choose the name shown in your personal study space.">
+        <form noValidate onSubmit={saveProfileName} className="space-y-4">
+          <label className="grid gap-1.5 text-xs font-semibold text-(--muted)">Display name
+            <input autoFocus type="text" maxLength={32} value={profileNameDraft} onChange={(event) => { setProfileNameDraft(event.target.value); setProfileNameError(""); }} className="h-11 rounded-xl border border-(--line) bg-(--surface) px-3 text-sm text-(--ink)" />
+          </label>
+          {profileNameError && <p role="alert" className="mb-0 text-xs text-(--red)">{profileNameError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setProfileDialogOpen(false)} className="secondary-button">Cancel</button>
+            <PrimaryButton type="submit">Save name</PrimaryButton>
+          </div>
+        </form>
+      </AppDialog>
+      <AppDialog open={customSessionDialogOpen} onClose={() => setCustomSessionDialogOpen(false)} title="Add a study session" description="Create a custom session for today's study plan." icon={<CalendarDays size={20} />}>
+        <form noValidate onSubmit={saveCustomSession} className="space-y-4">
+          <label className="grid gap-1.5 text-xs font-semibold text-(--muted)">Session name
+            <input autoFocus type="text" maxLength={60} value={customSessionTitle} onChange={(event) => { setCustomSessionTitle(event.target.value); setCustomSessionError(""); }} className="h-11 rounded-xl border border-(--line) bg-(--surface) px-3 text-sm text-(--ink)" />
+          </label>
+          <label className="grid gap-1.5 text-xs font-semibold text-(--muted)">Duration in minutes
+            <input type="number" min="1" max="240" step="any" value={customSessionMinutes} onChange={(event) => { setCustomSessionMinutes(event.target.value); setCustomSessionError(""); }} className="h-11 rounded-xl border border-(--line) bg-(--surface) px-3 text-sm text-(--ink)" />
+          </label>
+          {customSessionError && <p role="alert" className="mb-0 text-xs text-(--red)">{customSessionError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setCustomSessionDialogOpen(false)} className="secondary-button">Cancel</button>
+            <PrimaryButton type="submit">Add session</PrimaryButton>
+          </div>
+        </form>
+      </AppDialog>
       {showMobileNav && <MobileNavigation page={page} open={mobileNav} onNavigate={(target) => { setPage(target); setMobileNav(false); }} onMore={() => setMobileNav(true)} />}
       {notice && <div role="status" className={`fixed left-1/2 z-50 -translate-x-1/2 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-xl ${showMobileNav ? "bottom-20 sm:bottom-5" : "bottom-5"}`}>{notice}</div>}
     </div>
@@ -447,8 +515,42 @@ function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; ti
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <section className={`rounded-2xl border border-(--line) bg-(--surface) p-4 shadow-sm sm:p-5 ${className}`}>{children}</section>;
 }
-function PrimaryButton({ children, onClick, className = "", disabled }: { children: React.ReactNode; onClick: () => void; className?: string; disabled?: boolean }) {
-  return <button disabled={disabled} onClick={onClick} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-(--red) px-4 text-sm font-bold text-white transition hover:bg-(--red-dark) disabled:cursor-not-allowed disabled:opacity-40 ${className}`}>{children}</button>;
+function PrimaryButton({ children, onClick, className = "", disabled, type = "button" }: { children: React.ReactNode; onClick?: () => void; className?: string; disabled?: boolean; type?: "button" | "submit" }) {
+  return <button type={type} disabled={disabled} onClick={onClick} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-(--red) px-4 text-sm font-bold text-white transition hover:bg-(--red-dark) disabled:cursor-not-allowed disabled:opacity-40 ${className}`}>{children}</button>;
+}
+function AppDialog({ open, onClose, title, description, icon, children }: { open: boolean; onClose: () => void; title: string; description: string; icon?: React.ReactNode; children: React.ReactNode }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={dialogRef}
+      className="app-dialog w-[calc(100%-2rem)] max-w-md rounded-2xl border border-(--line) bg-(--surface) p-0 text-(--ink) shadow-2xl"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="p-5 sm:p-6">
+        {icon && <div className="mb-3 grid size-10 place-items-center rounded-xl bg-[#fff0f1] text-(--red)">{icon}</div>}
+        <h2 id={titleId} className="mb-2 font-display text-lg font-extrabold">{title}</h2>
+        <p id={descriptionId} className="mb-5 text-sm leading-6 text-(--muted)">{description}</p>
+        {children}
+      </div>
+    </dialog>
+  );
 }
 function Metric({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string | number; note: string }) {
   return <Card className="flex items-center gap-3 p-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff0f1] text-(--red)">{icon}</span><div className="min-w-0"><p className="mb-1 text-xs text-(--muted)">{label}</p><p className="mb-0 font-display text-xl font-extrabold">{value}</p><small className="text-[10px] text-(--muted)">{note}</small></div></Card>;
@@ -625,7 +727,11 @@ function QuizPage(props: {
   onDifficulty: (value: "Any level" | Difficulty) => void; onMode: (value: "practice" | "exam") => void; onStart: () => void;
   onAnswer: (value: string) => void; onIndex: (index: number) => void; onMark: () => void; onFinish: () => void; onRetake: () => void;
 }) {
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const quiz = props.quiz;
+  useEffect(() => {
+    if (quiz?.finished) setConfirmingSubmit(false);
+  }, [quiz?.finished]);
   if (!quiz) return <>
     <PageHeading eyebrow="Practice and retain" title="Practice quiz" subtitle="Focused question sets with explanations to learn from every answer." />
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.2fr_.8fr]">
@@ -672,13 +778,25 @@ function QuizPage(props: {
           return <button key={`${question.id}-${choice}`} disabled={practiceAnswered} onClick={() => props.onAnswer(choice)} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition ${className}`}><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-(--soft) text-xs font-bold">{String.fromCharCode(65 + index)}</span>{choice}</button>;
         })}</div>
         {practiceAnswered && <div className="mt-3 rounded-xl bg-(--soft) p-3 text-xs leading-5"><b>{selected === question.answer ? "Correct!" : "Not quite."}</b> {question.explanation}</div>}
-        <div className="mt-7 flex justify-between"><button disabled={quiz.index === 0} onClick={() => props.onIndex(quiz.index - 1)} className="secondary-button"><ArrowLeft size={15} />Previous</button>{quiz.index === quiz.questions.length - 1 ? <PrimaryButton onClick={() => { if (window.confirm("Submit this quiz? Unanswered questions are marked incorrect.")) props.onFinish(); }}>Finish quiz</PrimaryButton> : <PrimaryButton onClick={() => props.onIndex(quiz.index + 1)}>Next question<ArrowRight size={15} /></PrimaryButton>}</div>
+        <div className="mt-7 flex justify-between"><button disabled={quiz.index === 0} onClick={() => props.onIndex(quiz.index - 1)} className="secondary-button"><ArrowLeft size={15} />Previous</button>{quiz.index === quiz.questions.length - 1 ? <PrimaryButton onClick={() => setConfirmingSubmit(true)}>Finish quiz</PrimaryButton> : <PrimaryButton onClick={() => props.onIndex(quiz.index + 1)}>Next question<ArrowRight size={15} /></PrimaryButton>}</div>
       </Card>
       <div className="order-first space-y-3 xl:order-last">
         <Card><p className="mb-1 text-xs font-semibold text-(--muted)">{quiz.mock ? "Time remaining" : "Quiz timer"}</p><p className="mb-1 font-display text-3xl font-extrabold text-(--red)">{formatTime(quiz.seconds)}</p><small className="text-[10px] text-(--muted)">{quiz.mock ? `Practice timer · ${quiz.timerMinutes} minutes` : "Timed practice"}</small></Card>
-        <Card><div className="flex justify-between"><b className="text-xs">Question map</b><small className="text-[10px] text-(--muted)">{Object.keys(quiz.answers).length} answered</small></div><div className="mt-3 grid max-h-48 grid-cols-5 gap-1.5 overflow-y-auto pr-1 sm:max-h-56 sm:grid-cols-8 xl:max-h-72 xl:grid-cols-5">{quiz.questions.map((_, index) => <button key={index} aria-label={`Go to question ${index + 1}${quiz.answers[index] ? ", answered" : ", unanswered"}${quiz.marks.includes(index) ? ", marked for review" : ""}`} onClick={() => props.onIndex(index)} className={`aspect-square min-h-11 min-w-11 rounded-lg border text-[10px] ${quiz.index === index ? "border-(--red) ring-1 ring-red-200" : "border-(--line)"} ${quiz.answers[index] ? "bg-[#fff0f1] text-(--red)" : "bg-(--surface) text-(--muted)"} ${quiz.marks.includes(index) ? "outline-2 outline-amber-300" : ""}`}>{index + 1}</button>)}</div><button onClick={() => { if (window.confirm("Submit this quiz? Unanswered questions are marked incorrect.")) props.onFinish(); }} className="secondary-button mt-4 w-full justify-center">Submit quiz</button></Card>
+        <Card><div className="flex justify-between"><b className="text-xs">Question map</b><small className="text-[10px] text-(--muted)">{Object.keys(quiz.answers).length} answered</small></div><div className="mt-3 grid max-h-48 grid-cols-5 gap-1.5 overflow-y-auto pr-1 sm:max-h-56 sm:grid-cols-8 xl:max-h-72 xl:grid-cols-5">{quiz.questions.map((_, index) => <button key={index} aria-label={`Go to question ${index + 1}${quiz.answers[index] ? ", answered" : ", unanswered"}${quiz.marks.includes(index) ? ", marked for review" : ""}`} onClick={() => props.onIndex(index)} className={`aspect-square min-h-11 min-w-11 rounded-lg border text-[10px] ${quiz.index === index ? "border-(--red) ring-1 ring-red-200" : "border-(--line)"} ${quiz.answers[index] ? "bg-[#fff0f1] text-(--red)" : "bg-(--surface) text-(--muted)"} ${quiz.marks.includes(index) ? "outline-2 outline-amber-300" : ""}`}>{index + 1}</button>)}</div><button onClick={() => setConfirmingSubmit(true)} className="secondary-button mt-4 w-full justify-center">Submit quiz</button></Card>
       </div>
     </div>
+    <AppDialog
+      open={confirmingSubmit}
+      onClose={() => setConfirmingSubmit(false)}
+      title={quiz.mock ? "Submit your mock exam?" : "Submit this quiz?"}
+      description="Any unanswered questions will be marked incorrect. Are you sure you want to submit now?"
+      icon={<CircleHelp size={20} />}
+    >
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" autoFocus onClick={() => setConfirmingSubmit(false)} className="secondary-button justify-center">No, keep reviewing</button>
+        <PrimaryButton onClick={() => { setConfirmingSubmit(false); props.onFinish(); }}>Yes, submit</PrimaryButton>
+      </div>
+    </AppDialog>
   </>;
 }
 

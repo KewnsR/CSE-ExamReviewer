@@ -1,13 +1,10 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Manrope", "DM Sans", ui-sans-serif, system-ui, sans-serif;
-}
-
 :root {
   font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   color: #242021;
   background: #faf8f8;
   font-synthesis: none;
@@ -108,6 +105,17 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 }
 .secondary-button:hover:not(:disabled) { border-color: #efb7bb; color: var(--red); }
 .secondary-button:disabled { opacity: .4; }
+.app-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.app-dialog::backdrop {
+  background: rgb(24 15 17 / 55%);
+  backdrop-filter: blur(3px);
+}
 .goal-ring,.result-ring {
   --progress: 0%;
   position: relative;
