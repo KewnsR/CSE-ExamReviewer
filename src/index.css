@@ -139,24 +139,34 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .goal-ring small { display: block; color: var(--muted); font-size: .6rem; }
 .result-ring { width: 7rem; height: 7rem; flex-basis: 7rem; }
 .result-ring span { font-family: "Manrope", sans-serif; font-size: 1.25rem; font-weight: 800; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
 .study-buddy-widget {
   position: relative;
   width: 100%;
   min-width: 0;
-  padding: 5.5rem .25rem .25rem;
+  padding: 8.5rem .25rem .25rem;
 }
 .study-buddy-bubble {
   position: absolute;
   top: 0;
   left: 50%;
   z-index: 2;
-  width: min(230px, calc(100vw - 48px));
+  width: min(270px, calc(100vw - 48px));
   transform: translateX(-50%);
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--surface);
-  padding: .75rem;
+  padding: .85rem;
   box-shadow: 0 8px 24px rgb(70 28 35 / 12%);
+  transform-origin: bottom center;
+  animation: study-buddy-bubble-in .35s cubic-bezier(.2, 1.3, .4, 1);
 }
 .study-buddy-bubble::after {
   position: absolute;
@@ -175,6 +185,17 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   color: var(--ink);
   font-size: .72rem;
   line-height: 1.4;
+}
+.study-buddy-bubble .sr-only { margin: 0; }
+.study-buddy-text { min-height: 3em; }
+.study-buddy-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--red);
+  animation: study-buddy-caret 1s steps(1) infinite;
 }
 .study-buddy-actions {
   display: flex;
@@ -202,6 +223,30 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   color: var(--red);
 }
 .study-buddy-next:hover { background: var(--soft); }
+.study-buddy-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: .75rem;
+}
+.study-buddy-dots button {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  transition: width .25s, background-color .25s;
+}
+.study-buddy-dots button.is-active {
+  width: 18px;
+  background: var(--red);
+}
+.study-buddy-action:focus-visible,.study-buddy-next:focus-visible,
+.study-buddy-trigger:focus-visible,.study-buddy-dots button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--red) 70%, white);
+  outline-offset: 3px;
+}
 .study-buddy-trigger {
   display: block;
   width: fit-content;
@@ -213,6 +258,26 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   line-height: 0;
 }
 .study-buddy-trigger:active { transform: scale(.97); }
+.study-buddy-trigger:hover .study-buddy,
+.study-buddy-trigger:focus-visible .study-buddy { filter: drop-shadow(0 0 12px rgb(240 40 74 / 28%)); }
+.study-buddy-trigger:hover .study-buddy-body,
+.study-buddy-trigger:focus-visible .study-buddy-body { animation: study-buddy-wiggle .7s ease-in-out; }
+.study-buddy-trigger.is-cheer { animation: study-buddy-hop .6s cubic-bezier(.3, 1.5, .5, 1); }
+.study-buddy-trigger.is-poke .study-buddy-body { animation: study-buddy-squish .5s ease-out; }
+.study-buddy-trigger.is-poke .study-buddy-leaves { animation: study-buddy-leaf-pop .5s ease-out; }
+.study-buddy-trigger.is-cheer .study-buddy-body { animation: study-buddy-happy .55s ease-in-out 2; }
+.study-buddy-trigger.is-cheer .study-buddy-arm { animation: study-buddy-cheer .5s ease-in-out 2; }
+.study-buddy-trigger.is-cheer .study-buddy-arm-left { animation-name: study-buddy-cheer-left; }
+.study-buddy-trigger:hover .study-buddy-arm-left,
+.study-buddy-trigger:focus-visible .study-buddy-arm-left {
+  animation: study-buddy-wave-left-hover .9s ease-in-out infinite alternate;
+}
+.study-buddy-trigger:hover .study-buddy-arm-right,
+.study-buddy-trigger:focus-visible .study-buddy-arm-right {
+  animation: study-buddy-wave .9s ease-in-out infinite;
+}
+.study-buddy-trigger:hover .study-buddy-leg,
+.study-buddy-trigger:focus-visible .study-buddy-leg { animation-duration: .75s; }
 .study-buddy-trigger:hover .study-buddy-character,
 .study-buddy-trigger:focus-visible .study-buddy-character { animation-duration: 1.1s; }
 .study-buddy {
@@ -237,46 +302,93 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .study-buddy-hand {
   transform-box: view-box;
 }
+.study-buddy-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
 .study-buddy-hand-left {
   animation: study-buddy-hand-wave-left 1.1s ease-in-out infinite alternate;
-  transform-origin: 24px 175px;
+  transform-origin: 42px 208px;
 }
 .study-buddy-hand-right {
   animation: study-buddy-hand-wave-right 1.1s ease-in-out infinite alternate;
-  transform-origin: 216px 175px;
+  transform-origin: 198px 208px;
 }
 .study-buddy-arm-left {
-  animation: study-buddy-wave-left 1.4s ease-in-out infinite alternate;
-  transform-origin: 44px 158px;
+  animation: study-buddy-wave-left 1.8s ease-in-out infinite alternate;
+  transform-origin: 74px 140px;
 }
 .study-buddy-arm-right {
-  animation: study-buddy-wave-right 1.4s ease-in-out infinite alternate;
-  transform-origin: 196px 158px;
+  animation: study-buddy-wave-right 1.8s ease-in-out infinite alternate;
+  transform-origin: 166px 140px;
 }
 .study-buddy-leg-left {
-  animation: study-buddy-step-left 1.4s ease-in-out infinite alternate;
-  transform-origin: 92px 238px;
+  animation: study-buddy-step-left 1.8s ease-in-out infinite alternate;
+  transform-origin: 113px 222px;
 }
 .study-buddy-leg-right {
-  animation: study-buddy-step-right 1.4s ease-in-out infinite alternate;
-  transform-origin: 148px 238px;
+  animation: study-buddy-step-right 1.8s ease-in-out infinite alternate;
+  transform-origin: 127px 222px;
 }
 .study-buddy-leaves {
   animation: study-buddy-leaf-sway 2.8s ease-in-out infinite;
   transform-box: view-box;
-  transform-origin: 120px 72px;
+  transform-origin: 120px 67px;
 }
 .study-buddy-eye {
   animation: study-buddy-blink 4.8s infinite;
   transform-box: view-box;
 }
-.study-buddy-eye-left { transform-origin: 91px 128px; }
-.study-buddy-eye-right { transform-origin: 149px 128px; }
+.study-buddy-eye-left { transform-origin: 101px 114px; }
+.study-buddy-eye-right { transform-origin: 139px 114px; }
 .study-buddy-pupil {
-  animation: study-buddy-look 5.6s ease-in-out infinite;
+  transform: translate(var(--px, 0), var(--py, 0));
+  translate: 0 0;
+  animation: study-buddy-gaze 6s ease-in-out infinite;
+  transition: transform .12s ease-out;
   transform-box: view-box;
 }
-.study-buddy-eye-right .study-buddy-pupil { animation-delay: .08s; }
+.study-buddy-eye-right { animation-delay: .04s; }
+@keyframes study-buddy-bubble-in {
+  from { opacity: 0; translate: 0 8px; scale: .96; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes study-buddy-caret { 50% { opacity: 0; } }
+@keyframes study-buddy-wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  30% { transform: rotate(-2deg) scale(1.025, .99); }
+  65% { transform: rotate(2deg) scale(.99, 1.02); }
+}
+@keyframes study-buddy-happy {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.04, .96); }
+  75% { transform: scale(.98, 1.03); }
+}
+@keyframes study-buddy-leaf-pop {
+  0%, 100% { transform: rotate(0); }
+  35% { transform: rotate(-9deg); }
+  70% { transform: rotate(6deg); }
+}
+@keyframes study-buddy-squish {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.1, .88); }
+  60% { transform: scale(.95, 1.07); }
+}
+@keyframes study-buddy-cheer {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-140deg); }
+}
+@keyframes study-buddy-cheer-left {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(140deg); }
+}
+@keyframes study-buddy-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-55deg); } }
+@keyframes study-buddy-wave-left-hover { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(55deg); } }
+@keyframes study-buddy-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-22px) rotate(-4deg); }
+  70% { transform: translateY(0) rotate(3deg); }
+}
 @keyframes study-buddy-bounce {
   0%, 100% { transform: translateY(0) rotate(-1.2deg); }
   50% { transform: translateY(-6px) rotate(1.2deg); }
@@ -286,12 +398,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   50% { transform: scaleX(.78); opacity: .13; }
 }
 @keyframes study-buddy-wave-left {
-  from { transform: rotate(12deg); }
-  to { transform: rotate(-16deg); }
+  from { transform: rotate(18deg); }
+  to { transform: rotate(-18deg); }
 }
 @keyframes study-buddy-wave-right {
-  from { transform: rotate(-12deg); }
-  to { transform: rotate(16deg); }
+  from { transform: rotate(-18deg); }
+  to { transform: rotate(18deg); }
 }
 @keyframes study-buddy-hand-wave-left {
   from { transform: rotate(-4deg); }
@@ -302,12 +414,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   to { transform: rotate(-7deg); }
 }
 @keyframes study-buddy-step-left {
-  from { transform: rotate(-12deg) translateY(0); }
-  to { transform: rotate(12deg) translateY(-6px); }
+  from { transform: rotate(-18deg) translateY(0); }
+  to { transform: rotate(18deg) translateY(-5px); }
 }
 @keyframes study-buddy-step-right {
-  from { transform: rotate(12deg) translateY(-6px); }
-  to { transform: rotate(-12deg) translateY(0); }
+  from { transform: rotate(18deg) translateY(-5px); }
+  to { transform: rotate(-18deg) translateY(0); }
 }
 @keyframes study-buddy-leaf-sway {
   0%, 100% { transform: rotate(-3deg); }
@@ -316,6 +428,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 @keyframes study-buddy-blink {
   0%, 92%, 100% { transform: scaleY(1); }
   94%, 96% { transform: scaleY(.08); }
+}
+@keyframes study-buddy-gaze {
+  0%, 20%, 80%, 100% { translate: 0 0; }
+  35%, 45% { translate: 2px 1px; }
+  60%, 70% { translate: -1.5px -1px; }
 }
 @keyframes study-buddy-look {
   0%, 14%, 78%, 100% { transform: translate(0, 0); }
@@ -382,17 +499,49 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .dark .goal-ring::before,.dark .result-ring::before { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
-  .study-buddy-character { animation: study-buddy-gentle-bob 5s ease-in-out infinite !important; }
-  .study-buddy-ground-shadow { animation: study-buddy-gentle-shadow 5s ease-in-out infinite !important; }
-  .study-buddy-arm-left { animation: study-buddy-gentle-arm-left 3.2s ease-in-out infinite alternate !important; }
-  .study-buddy-arm-right { animation: study-buddy-gentle-arm-right 3.2s ease-in-out infinite alternate !important; }
-  .study-buddy-hand-left { animation: study-buddy-gentle-hand-left 1.8s ease-in-out infinite alternate !important; }
-  .study-buddy-hand-right { animation: study-buddy-gentle-hand-right 1.8s ease-in-out infinite alternate !important; }
-  .study-buddy-leg-left { animation: study-buddy-gentle-step-left 4s ease-in-out infinite alternate !important; }
-  .study-buddy-leg-right { animation: study-buddy-gentle-step-right 4s ease-in-out infinite alternate !important; }
-  .study-buddy-leaves { animation: study-buddy-gentle-leaf-sway 5s ease-in-out infinite !important; }
-  .study-buddy-eye { animation: study-buddy-blink 6s linear infinite !important; }
-  .study-buddy-pupil { animation: study-buddy-gentle-look 7s ease-in-out infinite !important; }
+  .study-buddy *,.study-buddy-trigger,.study-buddy-bubble,.study-buddy-caret {
+    animation: none !important;
+    transition: none !important;
+  }
+  .study-buddy-pupil { transition: transform .12s ease-out !important; }
+  .study-buddy-trigger:hover .study-buddy-body,
+  .study-buddy-trigger:focus-visible .study-buddy-body {
+    animation: study-buddy-wiggle .28s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-poke .study-buddy-body {
+    animation: study-buddy-squish .28s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-poke .study-buddy-leaves {
+    animation: study-buddy-leaf-pop .24s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-cheer {
+    animation: study-buddy-hop .3s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-cheer .study-buddy-body {
+    animation: study-buddy-happy .28s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-cheer .study-buddy-arm-right {
+    animation: study-buddy-cheer .3s ease-out 1 !important;
+  }
+  .study-buddy-trigger.is-cheer .study-buddy-arm-left {
+    animation: study-buddy-cheer-left .3s ease-out 1 !important;
+  }
+  .study-buddy-trigger:hover .study-buddy-arm-left,
+  .study-buddy-trigger:focus-visible .study-buddy-arm-left {
+    animation: study-buddy-wave-left-hover .35s ease-out 1 !important;
+  }
+  .study-buddy-trigger:hover .study-buddy-arm-right,
+  .study-buddy-trigger:focus-visible .study-buddy-arm-right {
+    animation: study-buddy-wave .35s ease-out 1 !important;
+  }
+  .study-buddy-trigger:hover .study-buddy-leg-left,
+  .study-buddy-trigger:focus-visible .study-buddy-leg-left {
+    animation: study-buddy-step-left .3s ease-out 1 !important;
+  }
+  .study-buddy-trigger:hover .study-buddy-leg-right,
+  .study-buddy-trigger:focus-visible .study-buddy-leg-right {
+    animation: study-buddy-step-right .3s ease-out 1 !important;
+  }
 }
 @media (max-width: 639px) {
   .nav-item { min-height: 2.75rem; }
